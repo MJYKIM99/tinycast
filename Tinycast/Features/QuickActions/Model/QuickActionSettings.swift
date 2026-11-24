@@ -34,7 +34,6 @@ struct QuickActionSettings: Equatable, Sendable {
     }
 
     mutating func setInstructionOverride(_ instructions: String?, for action: BuiltInQuickAction) {
-        guard !action.usesTranslationFramework else { return }
         instructionOverrides[action] = instructions
     }
 
@@ -54,10 +53,7 @@ struct QuickActionSettings: Equatable, Sendable {
         set {
             instructionOverrides = Dictionary(
                 uniqueKeysWithValues: newValue.compactMap { key, value in
-                    guard let action = BuiltInQuickAction(rawValue: key),
-                        !action.usesTranslationFramework
-                    else { return nil }
-                    return (action, value)
+                    BuiltInQuickAction(rawValue: key).map { ($0, value) }
                 })
         }
     }

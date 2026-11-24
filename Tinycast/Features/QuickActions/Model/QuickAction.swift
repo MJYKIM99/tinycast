@@ -55,5 +55,5 @@ enum QuickAction: Hashable, Identifiable, Sendable {
 
     var rendersMarkdown: Bool { builtInAction.map { $0 == .summarize } ?? true }
 
-    var usesTranslationFramework: Bool { builtInAction?.usesTranslationFramework ?? false }
+    var defaultsToAppleTranslation: Bool { builtInAction?.defaultsToAppleTranslation ?? false }
 }

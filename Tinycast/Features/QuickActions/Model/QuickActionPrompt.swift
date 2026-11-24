@@ -10,7 +10,7 @@ enum QuickActionPrompt {
     }
 
     static func instructions(for action: BuiltInQuickAction, override: String? = nil) -> String {
-        if !action.usesTranslationFramework, let override { return override }
+        if let override { return override }
         return switch action {
         case .fixGrammar:
             boundary + """
@@ -39,8 +39,13 @@ enum QuickActionPrompt {
             request.
             """
         case .translate:
-            // Apple's translator does this one; exhaustive so a new action cannot forget a prompt.
-            boundary
+            boundary + """
+
+
+                Translate the text naturally and accurately into the requested target language. \
+                Preserve meaning, tone, formatting, line breaks and technical identifiers. If the \
+                text is already in the target language, return it unchanged.
+                """
         }
     }
 
@@ -54,11 +59,33 @@ enum QuickActionPrompt {
         """
 
     /// Without the `Text:` delimiter a short selection reads as part of the instruction above it.
-    static func message(for action: QuickAction, selection: String) -> String {
+    static func message(
+        for action: QuickAction, selection: String, targetLanguage: Locale.Language? = nil
+    ) -> String {
         var lines = ["Text:", selection]
         if action.builtInAction == .summarize {
             lines.insert("Summarize the text below.", at: 0)
+        } else if action.builtInAction == .translate, let targetLanguage {
+            lines.insert(
+                "Translate the text below into \(promptLanguageName(targetLanguage)).", at: 0)
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// English name plus tag, keeping Simplified and Traditional Chinese distinct across locales.
+    static func promptLanguageName(_ language: Locale.Language) -> String {
+        let english = Locale(identifier: "en")
+        let maximal = Locale.Language(identifier: language.maximalIdentifier)
+        if maximal.languageCode == .chinese, let script = maximal.script?.identifier {
+            let tag = "zh-\(script)"
+            if let name = english.localizedString(forIdentifier: tag) {
+                return "\(name) (\(tag))"
+            }
+        }
+        let identifier = language.minimalIdentifier
+        guard let name = english.localizedString(forIdentifier: identifier) else {
+            return identifier
+        }
+        return "\(name) (\(identifier))"
     }
 }

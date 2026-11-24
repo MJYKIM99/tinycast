@@ -354,7 +354,10 @@ enum SettingsSearchCatalog {
             keywords: ["llm", "ai", "default"]),
         .init(
             .quickActionsTranslate, "Translate to",
-            keywords: ["language", "locale"])
+            keywords: ["language", "locale"]),
+        .init(
+            .quickActionsTranslate, "Engine",
+            keywords: ["model", "llm", "ai", "openai", "apple"])
     ]
 
     private static let dictation: [SettingsSearchEntry] = [

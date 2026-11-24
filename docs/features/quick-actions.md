@@ -2,9 +2,10 @@
 
 Act on whatever text is selected, in whatever app is frontmost. Four are shipped: Fix Grammar,
 Rewrite, Translate and Summarize, each with its own bindable shortcut **and its own launcher command**,
-both listed in **Settings → Quick Actions**. Three go through the AI provider layer; Translate goes to
-Apple's own translator. The result either replaces the selection or arrives in a floating panel, per
-action.
+both listed in **Settings → Quick Actions**. Fix Grammar, Rewrite and Summarize go through the AI
+provider layer; Translate defaults to Apple's on-device translator and can be switched to any
+configured AI model (such as OpenAI). The result either replaces the selection or arrives in a
+floating panel, per action.
 
 A **custom Quick Action** is a name, a glyph and a prompt, run through the same provider. It takes a
 shortcut and a launcher row like any other.
@@ -46,8 +47,9 @@ selectable Markdown renderer with AI Chat.
   API every time, and that is not a choice chat's default can make on its behalf.
 - **An action may override that route, and only by choice.** `quickActionModelOverrides` is keyed by
   `QuickAction.id`, so the built-in four and custom actions share one lookup,
-  `QuickActionSettingsStore.model(for:)`. An absent entry follows `quickActionModel`, so nothing
-  changes until the reader picks a model in the action's sheet. Translate never takes one.
+  `QuickActionSettingsStore.model(for:)`. An absent entry follows `quickActionModel` for Fix Grammar,
+  Rewrite, Summarize and custom actions, and uses Apple Translation for Translate, so nothing changes
+  until the reader picks a model in Settings or in the action's sheet.
 - **A dead override is dropped, never rerouted.** Repair walks every override beside the shared
   route: a vanished catalog model moves to its command's first model, like the shared route, but a
   removed connection or an unavailable command deletes the entry instead of borrowing chat's model.
@@ -70,9 +72,10 @@ selectable Markdown renderer with AI Chat.
 - **A custom prompt cannot drop that boundary.** An override on a shipped action may replace
   `boundary`, because the sheet shows the whole prompt. A custom action _is_ the prompt, so `boundary`
   is prepended and no control removes it.
-- **Each model action owns its instructions and its route.** The pencil on Fix Grammar, Rewrite and
-  Summarize opens a sheet prefilled with the exact built-in prompt and the action's model. Saving
-  replaces both for only that action; Use Default restores the prompt. Translate has no editor because no model handles translation. The same
+- **Each built-in action owns its instructions and its route.** The pencil on Fix Grammar, Rewrite,
+  Translate and Summarize opens a sheet prefilled with the exact built-in prompt and the action's
+  route. Saving replaces both for only that action; Use Default restores the prompt. Translate's
+  custom instructions apply when an AI model is selected rather than Apple Translation. The same
   pencil on a custom action opens its editor, which owns the name and glyph too.
 - **A custom action never travels in a backup.** Neither the record, its shortcut nor its route, for
   the reason `quickActionInstructions` already doesn't: an import must never change what a shortcut
@@ -92,13 +95,13 @@ without one.
 The custom case carries the record rather than an id, so a run uses the prompt as it was when it
 started.
 
-| Action          | Engine            | Default result    | Diff |
-| --------------- | ----------------- | ----------------- | ---- |
-| Fix Grammar     | provider          | replaces directly | yes  |
-| Rewrite         | provider          | panel             | yes  |
-| Translate       | Apple Translation | panel             | no   |
-| Summarize       | provider          | panel, always     | no   |
-| a custom action | provider          | panel             | no   |
+| Action          | Engine                       | Default result    | Diff |
+| --------------- | ---------------------------- | ----------------- | ---- |
+| Fix Grammar     | provider                     | replaces directly | yes  |
+| Rewrite         | provider                     | panel             | yes  |
+| Translate       | Apple Translation / provider | panel             | no   |
+| Summarize       | provider                     | panel, always     | no   |
+| a custom action | provider                     | panel             | no   |
 
 A custom action previews by default, switchable to Replace per row: Tinycast cannot know whether an
 arbitrary prompt transforms the text or answers a question about it, and only the second destroys what
@@ -147,10 +150,18 @@ whatever a missing key would have meant.
 
 ## Translation
 
-`TextTranslator` uses Apple's translator rather than the language model: it runs on device, costs
-nothing on every route, and a 3B model is markedly worse at it. `NLLanguageRecognizer` supplies the
-source language, because `TranslationSession(installedSource:target:)` needs a concrete one and
-`LanguageAvailability` reports only a status.
+Translate defaults to `TextTranslator` (Apple's on-device translator) rather than `quickActionModel`:
+it runs on device, costs nothing on every route, and a 3B on-device model is weaker at general
+translation. Picking any configured AI model under **Settings → Quick Actions → Translate** (or in
+**Customize Translate**) stores a per-action override in `quickActionModelOverrides["translate"]` and
+routes Translate through `AIProviderFactory` and `QuickActionRunner`, streaming into the floating
+panel and passing the active target language (`QuickActionPrompt.promptLanguageName`) above the
+`Text:` delimiter so switching languages in the panel re-translates immediately. Removing the
+connection drops the override and falls back to Apple Translation.
+
+For the on-device route, `NLLanguageRecognizer` supplies the source language, because
+`TranslationSession(installedSource:target:)` needs a concrete one and `LanguageAvailability` reports
+only a status.
 
 **The reader's own languages weigh twenty times more.** The recognizer misreads single words:
 `reproducible` scores 0.92 Spanish and `conundrum` reads as Portuguese, so a Mac with only English and

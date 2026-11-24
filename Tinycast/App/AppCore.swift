@@ -774,8 +774,11 @@ final class AppCore {
     func quickActionProvider(for action: QuickAction) throws -> any AIProvider {
         quickActionSettings.repairModel(
             against: aiSettings.connections, fallback: aiSettings.defaultModel)
-        guard let selection = quickActionSettings.model(for: action) ?? aiSettings.defaultModel
-        else {
+        let selection =
+            action.defaultsToAppleTranslation
+            ? quickActionSettings.model(for: action)
+            : (quickActionSettings.model(for: action) ?? aiSettings.defaultModel)
+        guard let selection else {
             throw AIProviderError.unavailable(
                 String(localized: "Choose a model in Settings \u{2192} Quick Actions."))
         }

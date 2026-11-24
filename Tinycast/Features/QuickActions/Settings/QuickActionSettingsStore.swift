@@ -54,7 +54,12 @@ final class QuickActionSettingsStore {
     }
 
     func model(for action: QuickAction) -> AIModelSelection? {
-        modelOverride(for: action) ?? model
+        if action.defaultsToAppleTranslation { return modelOverride(for: action) }
+        return modelOverride(for: action) ?? model
+    }
+
+    func usesAppleTranslation(for action: QuickAction) -> Bool {
+        action.defaultsToAppleTranslation && modelOverride(for: action) == nil
     }
 
     func modelOverride(for action: QuickAction) -> AIModelSelection? {
@@ -62,7 +67,7 @@ final class QuickActionSettingsStore {
     }
 
     func setModelOverride(_ selection: AIModelSelection?, for action: QuickAction) {
-        guard !action.usesTranslationFramework, modelOverrides[action.id] != selection else { return }
+        guard modelOverrides[action.id] != selection else { return }
         modelOverrides[action.id] = selection
     }
 

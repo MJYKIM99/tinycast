@@ -8,6 +8,8 @@ struct AIModelSelectionRows<ModelLabel: View, EffortLabel: View>: View {
     let selection: AIModelSelection?
     /// Offers `nil` as a choice of its own, for a caller whose empty selection means another route.
     var inheritedTitle: String?
+    /// Keeps the picker visible with no AI routes configured when `nil` is a working fallback.
+    var allowsEmptyCatalog = false
     /// For a caller whose instructions the on-device model would never receive.
     var excludesOnDevice = false
     let select: (AIModelSelection?) -> Void
@@ -15,14 +17,14 @@ struct AIModelSelectionRows<ModelLabel: View, EffortLabel: View>: View {
     @ViewBuilder let effortLabel: () -> EffortLabel
 
     var body: some View {
-        if modelGroups.isEmpty {
+        if modelGroups.isEmpty, !allowsEmptyCatalog {
             Label("No AI provider configured", systemImage: "sparkles")
                 .foregroundStyle(.secondary)
         } else {
             Picker(selection: modelBinding) {
                 if let inheritedTitle {
                     Text(inheritedTitle).tag(AIModelSelection?.none)
-                    Divider()
+                    if !modelGroups.isEmpty { Divider() }
                 }
                 ForEach(modelGroups) { group in
                     Section(group.title) {

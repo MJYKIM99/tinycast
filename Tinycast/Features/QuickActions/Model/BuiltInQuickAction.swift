@@ -44,5 +44,5 @@ enum BuiltInQuickAction: String, CaseIterable, Codable, Identifiable, Sendable {
 
     var showsDiff: Bool { self == .fixGrammar || self == .rewrite }
 
-    var usesTranslationFramework: Bool { self == .translate }
+    var defaultsToAppleTranslation: Bool { self == .translate }
 }

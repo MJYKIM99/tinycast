@@ -123,9 +123,7 @@ struct QuickActionsSettingsView: View {
         return SettingsRow(title: action.title, subtitle: subtitle(for: .builtIn(action))) {
             SettingsSymbolTile(symbol: action.symbol, tint: CommandID(action).tint)
         } trailing: {
-            if !action.usesTranslationFramework {
-                editButton(title: action.title) { editingAction = action }
-            }
+            editButton(title: action.title) { editingAction = action }
             if let entry { AliasField(entry: entry) }
             ShortcutRecorder(action: .command(CommandID(action)), isQuiet: true)
             resultPicker(title: action.title, selection: previewBinding(action))
@@ -193,12 +191,30 @@ struct QuickActionsSettingsView: View {
             } label: {
                 SettingsRowTitle(.quickActionsTranslate, "Translate to")
             }
+            AIModelSelectionRows(
+                selection: store.modelOverride(for: .translate),
+                inheritedTitle: String(localized: "Apple Translation"),
+                allowsEmptyCatalog: true,
+                select: { store.setModelOverride($0, for: .translate) },
+                modelLabel: {
+                    SettingsRowTitle(.quickActionsTranslate, "Engine")
+                },
+                effortLabel: {
+                    SettingsRowTitle(.quickActionsTranslate, "Reasoning effort")
+                }
+            )
         } header: {
             SettingsSectionHeader(.quickActionsTranslate)
         } footer: {
-            Text("Apple's translator, on this Mac. A language downloads on first use.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Group {
+                if store.usesAppleTranslation(for: .translate) {
+                    Text("Apple's translator, on this Mac. A language downloads on first use.")
+                } else {
+                    Text("Uses the selected AI model and streams results into the panel.")
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
     }
 
@@ -303,6 +319,10 @@ struct QuickActionsSettingsView: View {
             self.onSave = onSave
         }
 
+        private var usesAppleTranslation: Bool {
+            action.defaultsToAppleTranslation && model == nil
+        }
+
         var body: some View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
                 SettingsEditorHeader(
@@ -313,13 +333,26 @@ struct QuickActionsSettingsView: View {
                 TextEditor(text: $instructions)
                     .font(.body)
                     .settingsEditorTextArea(height: Theme.Size.editorTextHeight * 2)
+                    .disabled(usesAppleTranslation)
+                    .opacity(usesAppleTranslation ? 0.6 : 1)
 
-                QuickActionModelPicker(selection: $model)
+                if usesAppleTranslation {
+                    Text("Custom instructions apply when an AI model is selected.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                QuickActionModelPicker(
+                    selection: $model,
+                    inheritedTitle: action.defaultsToAppleTranslation
+                        ? String(localized: "Apple Translation")
+                        : String(localized: "Same as Quick Actions"),
+                    allowsEmptyCatalog: action.defaultsToAppleTranslation)
 
                 HStack(spacing: Theme.Spacing.md) {
                     Button("Use Default") { instructions = builtIn }
                         .buttonStyle(.modalAction(.standard, fillsWidth: false))
-                        .disabled(instructions == builtIn)
+                        .disabled(usesAppleTranslation || instructions == builtIn)
                     Spacer()
                     Button("Cancel") { dismiss() }
                         .buttonStyle(.modalAction(.cancel))

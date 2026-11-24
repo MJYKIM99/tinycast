@@ -8,6 +8,7 @@ final class QuickActionPanelController: NSObject, NSWindowDelegate {
     private var state: QuickActionPanelState?
     private var onReplace: ((String) -> Void)?
     private var onRetranslate: ((Locale.Language) -> Void)?
+    private var onDismiss: (() -> Void)?
 
     /// Clear of the pointer, so the panel never opens under the hand that summoned it.
     private static let cursorOffset: CGFloat = 12
@@ -19,12 +20,14 @@ final class QuickActionPanelController: NSObject, NSWindowDelegate {
         metrics: InterfaceMetrics,
         languages: [Locale.Language],
         onRetranslate: @escaping (Locale.Language) -> Void,
-        onReplace: @escaping (String) -> Void
+        onReplace: @escaping (String) -> Void,
+        onDismiss: @escaping () -> Void = {}
     ) {
-        dismiss()
+        dismiss(notify: false)
         self.state = state
         self.onReplace = onReplace
         self.onRetranslate = onRetranslate
+        self.onDismiss = onDismiss
 
         let hosting = NSHostingView(
             rootView: QuickActionResultView(
@@ -32,7 +35,7 @@ final class QuickActionPanelController: NSObject, NSWindowDelegate {
                 languages: languages,
                 onReplace: { [weak self] in self?.replace(state.output) },
                 onCopy: { [weak self] in self?.copyOutput() },
-                onCancel: { [weak self] in self?.dismiss() },
+                onCancel: { [weak self] in self?.dismiss(notify: true) },
                 onRetranslate: { [weak self] in self?.onRetranslate?($0) },
                 onOpenLanguageSettings: { [weak self] in self?.openLanguageSettings() },
                 onHeight: { [weak self] in self?.resize(toHeight: $0) }
@@ -50,7 +53,7 @@ final class QuickActionPanelController: NSObject, NSWindowDelegate {
             switch key {
             case .replace: if state.canReplace { self.replace(state.output) }
             case .copy: if state.canReplace { self.copyOutput() }
-            case .cancel: self.dismiss()
+            case .cancel: self.dismiss(notify: true)
             }
         }
         self.panel = panel
@@ -60,15 +63,18 @@ final class QuickActionPanelController: NSObject, NSWindowDelegate {
         panel.orderFrontRegardless()
     }
 
-    func dismiss() {
+    func dismiss(notify: Bool = false) {
         guard let closing = panel else { return }
+        let dismissed = onDismiss
         panel = nil
         state = nil
         onReplace = nil
         onRetranslate = nil
+        onDismiss = nil
         closing.delegate = nil
         closing.onKey = nil
         closing.orderOut(nil)
+        if notify { dismissed?() }
     }
 
     private func copyOutput() {
@@ -77,13 +83,13 @@ final class QuickActionPanelController: NSObject, NSWindowDelegate {
     }
 
     private func openLanguageSettings() {
-        dismiss()
+        dismiss(notify: true)
         AppLauncher.openSettingsPane(bundleID: Self.languageSettingsPane)
     }
 
     private func replace(_ text: String) {
         let callback = onReplace
-        dismiss()
+        dismiss(notify: false)
         callback?(text)
     }
 
@@ -126,6 +132,6 @@ final class QuickActionPanelController: NSObject, NSWindowDelegate {
 
     func windowDidResignKey(_ notification: Notification) {
         guard let panel, notification.object as? NSWindow === panel else { return }
-        dismiss()
+        dismiss(notify: true)
     }
 }

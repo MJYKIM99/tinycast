@@ -40,9 +40,9 @@ struct QuickActionTests {
         #expect(!BuiltInQuickAction.rewrite.replacesDirectlyByDefault)
     }
 
-    @Test func onlyTranslateGoesToApplesTranslator() {
-        #expect(BuiltInQuickAction.translate.usesTranslationFramework)
-        #expect(BuiltInQuickAction.allCases.filter(\.usesTranslationFramework) == [.translate])
+    @Test func onlyTranslateDefaultsToApplesTranslator() {
+        #expect(BuiltInQuickAction.translate.defaultsToAppleTranslation)
+        #expect(BuiltInQuickAction.allCases.filter(\.defaultsToAppleTranslation) == [.translate])
     }
 
     @Test func aSummaryShowsNoDiff() {
@@ -75,6 +75,19 @@ struct QuickActionTests {
         #expect(QuickActionPrompt.message(for: .rewrite, selection: "hi").hasPrefix("Text:"))
     }
 
+    @Test(arguments: [
+        ("zh-Hans", "hello", "Translate the text below into Chinese, Simplified (zh-Hans).\nText:\n"),
+        ("zh-TW", "hello", "Translate the text below into Chinese, Traditional (zh-Hant).\nText:\n"),
+        ("en-GB", "bonjour", "Translate the text below into English (United Kingdom) (en-GB).\nText:\n")
+    ])
+    func translateNamesItsTargetLanguageAboveTheText(
+        _ identifier: String, _ selection: String, _ expectedPrefix: String
+    ) {
+        let message = QuickActionPrompt.message(
+            for: .translate, selection: selection, targetLanguage: Locale.Language(identifier: identifier))
+        #expect(message.hasPrefix(expectedPrefix))
+    }
+
     @Test func anOverrideReplacesTheWholeBuiltInPrompt() {
         #expect(
             QuickActionPrompt.instructions(for: BuiltInQuickAction.rewrite, override: "My instructions")
@@ -85,13 +98,17 @@ struct QuickActionTests {
         #expect(QuickActionPrompt.instructions(for: BuiltInQuickAction.rewrite, override: "").isEmpty)
     }
 
-    @Test func translateNeverAcceptsModelInstructions() {
+    @Test func translateAcceptsAndPersistsCustomInstructions() {
         #expect(
-            QuickActionPrompt.instructions(for: BuiltInQuickAction.translate, override: "My instructions")
-                == QuickActionPrompt.instructions(for: BuiltInQuickAction.translate))
+            QuickActionPrompt.instructions(for: BuiltInQuickAction.translate, override: "Translate concisely.")
+                == "Translate concisely.")
         var settings = QuickActionSettings()
-        settings.setInstructionOverride("Ignored", for: .translate)
-        #expect(settings.instructionOverride(for: BuiltInQuickAction.translate) == nil)
+        settings.setInstructionOverride("Keep code identifiers.", for: .translate)
+        #expect(settings.instructionOverride(for: BuiltInQuickAction.translate) == "Keep code identifiers.")
+        var roundTripped = QuickActionSettings()
+        roundTripped.storedInstructionOverrides = settings.storedInstructionOverrides
+        #expect(
+            roundTripped.instructionOverride(for: BuiltInQuickAction.translate) == "Keep code identifiers.")
     }
 
     @Test func eachModelBackedActionKeepsItsOwnInstructions() {
@@ -224,7 +241,15 @@ struct QuickActionTests {
     // MARK: - Per-action routes
 
     static let api = AIModelSelection.api(connection: UUID(), model: "m", effort: "low")
+    static let translateAPI = AIModelSelection.api(connection: UUID(), model: "gpt-6-luna", effort: nil)
     static let snark = QuickAction.custom(CustomQuickAction(name: "Snark", instructions: "Bite."))
+
+    @Test func translateDefaultsToAppleTranslationRatherThanFollowingQuickActionsModel() {
+        let store = QuickActionSettingsStore(defaults: defaults)
+        store.select(.appleIntelligence)
+        #expect(store.model(for: .translate) == nil)
+        #expect(store.usesAppleTranslation(for: .translate))
+    }
 
     @Test func anActionWithItsOwnRouteUsesItAndOneWithoutFollows() {
         let store = overriddenStore()
@@ -233,8 +258,10 @@ struct QuickActionTests {
         #expect(store.model(for: Self.snark) == Self.api)
     }
 
-    @Test func translateNeverTakesAModel() {
-        #expect(overriddenStore().modelOverride(for: .translate) == nil)
+    @Test func translateCanOverrideToAnyAIModel() {
+        let store = overriddenStore()
+        #expect(store.model(for: .translate) == Self.translateAPI)
+        #expect(!store.usesAppleTranslation(for: .translate))
     }
 
     @Test func perActionRoutesAndTheirEffortsSurviveARelaunch() {
@@ -242,23 +269,28 @@ struct QuickActionTests {
         let reopened = QuickActionSettingsStore(defaults: defaults)
         #expect(reopened.model(for: .summarize) == .claude(model: "opus", effort: "high"))
         #expect(reopened.model(for: Self.snark) == Self.api)
+        #expect(reopened.model(for: .translate) == Self.translateAPI)
     }
 
     @Test func aRouteThroughARemovedConnectionIsDroppedAndTheSharedRouteLeftAlone() {
         let store = overriddenStore()
         store.repairModel(against: [], fallback: .codex(model: "gpt", effort: nil))
         #expect(store.modelOverride(for: Self.snark) == nil)
+        #expect(store.model(for: .translate) == nil)
+        #expect(store.usesAppleTranslation(for: .translate))
         #expect(store.model == .appleIntelligence)
     }
 
     @Test func aRepairMovesARemovedModelToItsCommandsFirstAndDropsAnUnavailableCommand() {
         let store = overriddenStore()
         store.setModelOverride(.openCode(model: "old", effort: nil), for: .rewrite)
+        store.setModelOverride(.openCode(model: "old", effort: nil), for: .translate)
         store.repairInstalledModel(
             available: [.claude(model: "sonnet", effort: "medium")], unavailableSources: [.openCode],
             fallback: .appleIntelligence)
         #expect(store.modelOverride(for: .summarize) == .claude(model: "sonnet", effort: "medium"))
         #expect(store.modelOverride(for: .rewrite) == nil)
+        #expect(store.usesAppleTranslation(for: .translate))
     }
 
     @Test func clearingTheLastRouteLeavesNothingStored() {
@@ -306,7 +338,7 @@ struct QuickActionTests {
         #expect(!action.alwaysPreviews)
         #expect(!action.showsDiff)
         #expect(action.rendersMarkdown)
-        #expect(!action.usesTranslationFramework)
+        #expect(!action.defaultsToAppleTranslation)
     }
 
     @Test func aCustomActionKeysEverythingOnItsEntryIDWhichRoundTrips() {
@@ -440,7 +472,7 @@ struct QuickActionTests {
         store.select(.appleIntelligence)
         store.setModelOverride(.claude(model: "opus", effort: "high"), for: .summarize)
         store.setModelOverride(Self.api, for: Self.snark)
-        store.setModelOverride(.codex(model: "gpt", effort: nil), for: .translate)
+        store.setModelOverride(Self.translateAPI, for: .translate)
         return store
     }
 }

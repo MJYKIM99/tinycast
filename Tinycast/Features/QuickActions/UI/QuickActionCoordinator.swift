@@ -204,11 +204,15 @@ final class QuickActionCoordinator {
     }
 
     func cancel() {
+        cancelWork()
+        panels.dismiss()
+    }
+
+    private func cancelWork() {
         generation += 1
         running?.cancel()
         running = nil
         hideProgress(ownedBy: progressOwner)
-        panels.dismiss()
     }
 
     /// The generation stops a superseded task from clearing the newer handle as it finishes.
@@ -310,13 +314,18 @@ final class QuickActionCoordinator {
     private func generate(
         _ state: QuickActionPanelState, streaming: Bool
     ) async throws -> String {
-        if state.action.usesTranslationFramework {
-            return try await TextTranslator.translate(state.original, to: state.targetLanguage)
+        if state.action.defaultsToAppleTranslation {
+            store.repairModel(
+                against: core.aiSettings.connections, fallback: core.aiSettings.defaultModel)
+            if store.usesAppleTranslation(for: state.action) {
+                return try await TextTranslator.translate(state.original, to: state.targetLanguage)
+            }
         }
         let provider = try core.quickActionProvider(for: state.action)
         return try await QuickActionRunner.run(
             state.action, selection: state.original, using: provider,
             instructionOverride: store.settings.instructionOverride(for: state.action),
+            targetLanguage: state.action == .translate ? state.targetLanguage : nil,
             onDelta: { delta in
                 guard streaming else { return }
                 state.append(delta)
@@ -368,6 +377,9 @@ final class QuickActionCoordinator {
             },
             onReplace: { [weak self] text in
                 self?.deliver(text, to: target, action: state.action)
+            },
+            onDismiss: { [weak self] in
+                self?.cancelWork()
             })
     }
 
