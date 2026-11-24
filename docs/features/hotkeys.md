@@ -323,7 +323,8 @@ swallowed it, which is why Quick Press worked in Ghostty but never in Zed or the
 Quick Press depends on whether another key participated, rather than a 250 ms upper limit. Escape
 fires on any unused release. Original Caps Lock follows macOS, which delays only turning Caps Lock
 on: any unused press turns it off, and turning it on needs a 75 ms hold. With macOS's Caps Lock
-input-source preference enabled, turning it on needs 150 ms, and a shorter press while it is off
+input-source preference enabled (or unset while both an ASCII layout and a non-ASCII input source are
+enabled, matching macOS's default), turning it on needs 150 ms, and a shorter press while it is off
 switches between the last ASCII source and a recent non-ASCII source. `HyperKeyQuickPress.effect` is
 that rule. A combo or a cancelled hold never runs its Quick Press action.
 

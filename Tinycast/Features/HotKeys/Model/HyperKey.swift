@@ -113,6 +113,13 @@ enum HyperKeyQuickPress: String, CaseIterable, Sendable {
         case switchInputSource
     }
 
+    /// macOS enables Caps Lock source switching by default while both ASCII and non-ASCII exist.
+    static func switchesInputSource(
+        storedPreference: Bool?, hasASCIISource: Bool, hasNonASCIISource: Bool
+    ) -> Bool {
+        storedPreference ?? (hasASCIISource && hasNonASCIISource)
+    }
+
     /// Like macOS, only turning Caps Lock on needs a deliberate hold; any press turns it off.
     func effect(heldFor duration: TimeInterval, capsLockOn: Bool, switchesInputSource: Bool) -> Effect? {
         switch self {

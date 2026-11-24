@@ -56,6 +56,13 @@ final class InputSourceSwitcher {
         TISSelectInputSource(session.previousSource)
     }
 
+    static func hasASCIICapableAndNonASCIISources() -> (ascii: Bool, nonASCII: Bool) {
+        let sources = enabledKeyboardSources()
+        let ascii = sources.contains { property(kTISPropertyInputSourceIsASCIICapable, of: $0) == true }
+        let nonASCII = sources.contains { property(kTISPropertyInputSourceIsASCIICapable, of: $0) == false }
+        return (ascii, nonASCII)
+    }
+
     static func toggleCapsLockInputSource() {
         guard let current = currentSource() else { return }
         let isASCII: Bool = property(kTISPropertyInputSourceIsASCIICapable, of: current) ?? false

@@ -238,6 +238,20 @@ struct HyperKeyEngineTests {
         #expect(effect == expected)
     }
 
+    @Test(
+        arguments: [
+            (nil as Bool?, true, true, true), (nil, true, false, false), (false, true, true, false),
+            (true, false, false, true)
+        ] as [(Bool?, Bool, Bool, Bool)])
+    func unsetInputSourcePreferenceFollowsMacOSDefault(
+        _ storedPreference: Bool?, _ hasASCIISource: Bool, _ hasNonASCIISource: Bool, _ expected: Bool
+    ) {
+        #expect(
+            HyperKeyQuickPress.switchesInputSource(
+                storedPreference: storedPreference, hasASCIISource: hasASCIISource,
+                hasNonASCIISource: hasNonASCIISource) == expected)
+    }
+
     // MARK: Forwarded keyboards
 
     private static func forwarding() throws -> HyperKeyEngine {

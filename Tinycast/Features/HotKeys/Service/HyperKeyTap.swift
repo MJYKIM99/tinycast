@@ -113,7 +113,7 @@ final class HyperKeyTap {
         guard !IsSecureEventInputEnabled(),
             let effect = quickPress.effect(
                 heldFor: duration, capsLockOn: capsLockState(),
-                switchesInputSource: UserDefaults.standard.bool(forKey: "TISRomanSwitchState"))
+                switchesInputSource: switchesInputSource())
         else { return }
         switch effect {
         case .escape:
@@ -123,6 +123,17 @@ final class HyperKeyTap {
         case .switchInputSource:
             InputSourceSwitcher.toggleCapsLockInputSource()
         }
+    }
+
+    private func switchesInputSource() -> Bool {
+        let stored =
+            (CFPreferencesCopyValue(
+                "TISRomanSwitchState" as CFString, kCFPreferencesAnyApplication,
+                kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? NSNumber)?.boolValue
+        let sources =
+            stored == nil ? InputSourceSwitcher.hasASCIICapableAndNonASCIISources() : (false, false)
+        return HyperKeyQuickPress.switchesInputSource(
+            storedPreference: stored, hasASCIISource: sources.0, hasNonASCIISource: sources.1)
     }
 
     // MARK: - Synthetics & caps state
